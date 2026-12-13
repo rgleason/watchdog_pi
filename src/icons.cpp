@@ -9,6 +9,7 @@
 wxBitmap *_img_watchdog;
 
 #ifdef PLUGIN_USE_SVG
+#include <cstdint>  // ocpn_plugin.h needs it (newer GCC)
 #include "ocpn_plugin.h"
 wxString _svg_watchdog;
 wxString _svg_watchdog_rollover;

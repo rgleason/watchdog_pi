@@ -62,6 +62,7 @@ std::cout << x << std::endl; } while (0)
 
 #define ABOUT_AUTHOR_URL "http://seandepagnier.users.sourceforge.net"
 
+#include <cstdint>  // ocpn_plugin.h needs it (newer GCC)
 #include "ocpn_plugin.h"
 
 #ifdef __MSVC__
