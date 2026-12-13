@@ -106,6 +106,7 @@ class CataloguePullRequest(unittest.TestCase):
         shutil.copy(SCHEMA, self.upstream / "ocpn-plugin.xsd")
         self.url_tool(0)
         for job in TARGETS:
+            # Older releases used doubled names; they must still be replaced.
             name = f"{PACKAGE}-{self.OLD}-{PACKAGE}-{self.OLD}-{platform(job)}-metadata.xml"
             (self.upstream / "metadata" / name).write_text(catalogue_xml(self.OLD, job), newline="\n")
         some_job = sorted(TARGETS)[0]
@@ -155,9 +156,14 @@ class CataloguePullRequest(unittest.TestCase):
         self.assertEqual(len(report["added"]), len(TARGETS))
         self.assertEqual(len(report["removed"]), len(TARGETS))
         self.assertTrue(all(item["version"] == self.OLD for item in report["removed"]))
-        self.assertTrue(all(line.startswith((f"A\tmetadata/{PACKAGE}-1.0.36.6-{PACKAGE}-1.0.36.6-",
+        self.assertTrue(all(line.startswith((f"A\tmetadata/{PACKAGE}-1.0.36.6-",
                                              f"D\tmetadata/{PACKAGE}-{self.OLD}-"))
                             for line in report["changes"]))
+        added = [line.split("/", 1)[1] for line in report["changes"] if line.startswith("A")]
+        self.assertTrue(added)
+        for name in added:   # the build's XML name: <package>-<version>-<target>.xml, not doubled
+            self.assertEqual(name.count(PACKAGE), 1, name)
+            self.assertFalse(name.endswith("-metadata.xml"), name)
         self.assertEqual(len(list((output / "metadata").glob("*.xml"))), len(TARGETS))
         for name in ("catalogue.patch", "catalogue.diff", "pull-request.md", "SUMMARY.txt"):
             self.assertTrue((output / name).is_file(), name)

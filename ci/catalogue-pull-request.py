@@ -134,9 +134,9 @@ def load_publication(directory):
             raise ValueError(f"tarball-url does not point at {profile['repository']}: {path.name}")
         if not item["name"].startswith(f"{package}-{version}-"):
             raise ValueError(f"Upload name/version mismatch: {item['name']}")
-        # Same naming as weather_routing_pi's catalogue entries:
-        # <package>-<version>-<cloudsmith metadata name>.xml
-        destination = f"{package}-{version}-{item['name']}.xml"
+        # The build's own XML file name, as the catalogue's usual entries are named:
+        # <package>-<version>-<target>.xml (the Cloudsmith name minus "-metadata").
+        destination = item["name"][:-len("-metadata")] + ".xml"
         if not SAFE_NAME.fullmatch(destination):
             raise ValueError(f"Unsafe catalogue file name: {destination}")
         files.append({"name": destination, "data": data, "target": triple, "source": path.name,
