@@ -30,6 +30,7 @@
 #include "WatchdogDialog.h"
 #include "NewAlarmDialog.h"
 #include "EditAlarmDialog.h"
+#include "title_row.h"
 
 #ifdef __OCPN__ANDROID__
 #include "qdebug.h"
@@ -175,6 +176,11 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     SetSize(size);
 #endif
 
+#ifdef OWN_TITLE_ROW
+    const wxPoint place = GetPosition();
+    AddDialogTitleRow(this, wxSize(size.x, size.y + 2 * GetCharHeight()));
+    Move(place);
+#endif
 }
 
 WatchdogDialog::~WatchdogDialog()
@@ -256,7 +262,7 @@ void WatchdogDialog::OnRightDown( wxMouseEvent& event )
 {
     wxPoint pos = event.GetPosition();
 #ifdef __OCPN__ANDROID__
-    pos.y -= GetPosition().y;
+    pos.y -= GetPosition().y + m_lStatus->GetPosition().y;  // list is below the title row
 //    qDebug() << pos.y << pos.x;
 #endif
 

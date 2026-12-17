@@ -8,6 +8,7 @@
 #include "WatchdogUI.h"
 #include <cstdint>  // ocpn_plugin.h needs it (newer GCC)
 #include "ocpn_plugin.h"
+#include "title_row.h"
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -120,19 +121,25 @@ WatchdogPropertiesDialogBase::WatchdogPropertiesDialogBase( wxWindow* parent, wx
 {
 	this->SetSizeHints( wxDefaultSize, wxDefaultSize );
 
+#ifdef OWN_TITLE_ROW
+	wxWindow* page = NewScrolledPage( this );
+#else
+	wxWindow* page = this;
+#endif
+
 	m_fgSizerProperties = new wxFlexGridSizer( 0, 2, 0, 0 );
 	m_fgSizerProperties->SetFlexibleDirection( wxBOTH );
 	m_fgSizerProperties->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_staticTextName = new wxStaticText( this, wxID_ANY, _("Name:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextName = new wxStaticText( page, wxID_ANY, _("Name:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextName->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextName, 0, wxALL, 5 );
 
-	m_staticTextNameVal = new wxStaticText( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextNameVal = new wxStaticText( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextNameVal->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextNameVal, 0, wxALL, 5 );
 
-	m_staticTextVersion = new wxStaticText( this, wxID_ANY, _("Version:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextVersion = new wxStaticText( page, wxID_ANY, _("Version:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextVersion->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextVersion, 0, wxALL, 5 );
 
@@ -141,67 +148,72 @@ WatchdogPropertiesDialogBase::WatchdogPropertiesDialogBase( wxWindow* parent, wx
 	fgSizer34->SetFlexibleDirection( wxBOTH );
 	fgSizer34->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_staticTextMajor = new wxStaticText( this, wxID_ANY, _("Major:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextMajor = new wxStaticText( page, wxID_ANY, _("Major:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextMajor->Wrap( -1 );
 	fgSizer34->Add( m_staticTextMajor, 0, wxALL, 5 );
 
-	m_staticTextMajorVal = new wxStaticText( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextMajorVal = new wxStaticText( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextMajorVal->Wrap( -1 );
 	fgSizer34->Add( m_staticTextMajorVal, 0, wxALL, 5 );
 
-	m_staticTextMinor = new wxStaticText( this, wxID_ANY, _("Minor:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextMinor = new wxStaticText( page, wxID_ANY, _("Minor:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextMinor->Wrap( -1 );
 	fgSizer34->Add( m_staticTextMinor, 0, wxALL, 5 );
 
-	m_staticTextMinorVal = new wxStaticText( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextMinorVal = new wxStaticText( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextMinorVal->Wrap( -1 );
 	fgSizer34->Add( m_staticTextMinorVal, 0, wxALL, 5 );
 
-	m_staticTextPatch = new wxStaticText( this, wxID_ANY, _("Patch:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextPatch = new wxStaticText( page, wxID_ANY, _("Patch:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextPatch->Wrap( -1 );
 	fgSizer34->Add( m_staticTextPatch, 0, wxALL, 5 );
 
-	m_staticTextPatchVal = new wxStaticText( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextPatchVal = new wxStaticText( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextPatchVal->Wrap( -1 );
 	fgSizer34->Add( m_staticTextPatchVal, 0, wxALL, 5 );
 
 
 	m_fgSizerProperties->Add( fgSizer34, 1, wxEXPAND, 5 );
 
-	m_staticTextDate = new wxStaticText( this, wxID_ANY, _("Date:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextDate = new wxStaticText( page, wxID_ANY, _("Date:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextDate->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextDate, 0, wxALL, 5 );
 
-	m_staticTextDateVal = new wxStaticText( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextDateVal = new wxStaticText( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextDateVal->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextDateVal, 0, wxALL, 5 );
 
-	m_staticTextOther = new wxStaticText( this, wxID_ANY, _("Other:"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextOther = new wxStaticText( page, wxID_ANY, _("Other:"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextOther->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextOther, 0, wxALL, 5 );
 
-	m_staticTextOtherVal = new wxStaticText( this, wxID_ANY, _("Please report problems using FlySpray at:\nhttp://willkamp.com/opencpn/flyspray/index.php?project=0&do=index&switch=1\n\nor\n\nat the OpenCPN forum:\nhttp://www.cruisersforum.com/forums/f134\n\nor\n\nRaise an issue in GIT at:\nhttps://github.com/seandepagnier/watchdog_pi/issues\n"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextOtherVal = new wxStaticText( page, wxID_ANY, _("Please report problems using FlySpray at:\nhttp://willkamp.com/opencpn/flyspray/index.php?project=0&do=index&switch=1\n\nor\n\nat the OpenCPN forum:\nhttp://www.cruisersforum.com/forums/f134\n\nor\n\nRaise an issue in GIT at:\nhttps://github.com/seandepagnier/watchdog_pi/issues\n"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticTextOtherVal->Wrap( -1 );
 	m_fgSizerProperties->Add( m_staticTextOtherVal, 0, wxALL, 5 );
 
 	wxBoxSizer* bSizerOK;
 	bSizerOK = new wxBoxSizer( wxHORIZONTAL );
 
-	m_button7 = new wxButton( this, wxID_ANY, _("About Author"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_button7 = new wxButton( page, wxID_ANY, _("About Author"), wxDefaultPosition, wxDefaultSize, 0 );
 	bSizerOK->Add( m_button7, 0, wxALL, 5 );
 
 
 	m_fgSizerProperties->Add( bSizerOK, 1, wxEXPAND, 5 );
 
-	m_buttonOK = new wxButton( this, wxID_ANY, _("&OK"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_buttonOK = new wxButton( page, wxID_ANY, _("&OK"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_fgSizerProperties->Add( m_buttonOK, 0, wxALL, 5 );
 
 
+#ifdef OWN_TITLE_ROW
+	page->SetSizer( m_fgSizerProperties );
+	AddDialogPage( this, page );
+#else
 	this->SetSizer( m_fgSizerProperties );
 	this->Layout();
 	m_fgSizerProperties->Fit( this );
 
 	this->Centre( wxBOTH );
+#endif
 
 	// Connect Events
 	m_button7->Connect( wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler( WatchdogPropertiesDialogBase::OnAboutAuthor ), NULL, this );
@@ -224,7 +236,7 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 
     this->SetSizeHints( wxDefaultSize, wxDefaultSize );
 
-#ifndef __OCPN__ANDROID__
+#ifndef OWN_TITLE_ROW
 	wxFlexGridSizer* fgSizer4;
 	fgSizer4 = new wxFlexGridSizer( 0, 1, 0, 0 );
 	fgSizer4->SetFlexibleDirection( wxBOTH );
@@ -288,13 +300,15 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	this->Centre( wxBOTH );
 
 #else
+    wxWindow* page = NewScrolledPage( this );
+
     wxFlexGridSizer* fgSizer4;
 	fgSizer4 = new wxFlexGridSizer( 0, 1, 0, 0 );
 	fgSizer4->SetFlexibleDirection( wxBOTH );
 	fgSizer4->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
 	wxStaticBoxSizer* sbSizer41;
-	sbSizer41 = new wxStaticBoxSizer( new wxStaticBox( this, wxID_ANY, _("General Setup") ), wxVERTICAL );
+	sbSizer41 = new wxStaticBoxSizer( new wxStaticBox( page, wxID_ANY, _("General Setup") ), wxVERTICAL );
 
 	wxFlexGridSizer* fgSizer241;
 	fgSizer241 = new wxFlexGridSizer( 0, 1, 0, 0 );
@@ -325,12 +339,12 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	fgSizer11->SetFlexibleDirection( wxBOTH );
 	fgSizer11->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_staticText61 = new wxStaticText( this, wxID_ANY, _("Font"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticText61 = new wxStaticText( page, wxID_ANY, _("Font"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticText61->Wrap( -1 );
 	fgSizer11->Add( m_staticText61, 0, wxALL, 5 );
     m_staticText61->Hide();
 
-	m_font = new wxFontPickerCtrl( this, wxID_ANY, wxNullFont, wxDefaultPosition, wxDefaultSize, wxFNTP_DEFAULT_STYLE );
+	m_font = new wxFontPickerCtrl( page, wxID_ANY, wxNullFont, wxDefaultPosition, wxDefaultSize, wxFNTP_DEFAULT_STYLE );
 	m_font->SetMaxPointSize( 100 );
 	fgSizer11->Add( m_font, 0, wxALL, 5 );
     m_font->SetSize(1,1);
@@ -340,23 +354,9 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	m_sdbSizer1->AddButton( m_sdbSizer1OK );
 	m_sdbSizer1->Realize();
 
-	fgSizer11->Add( m_sdbSizer1, 0, wxALIGN_RIGHT|wxBOTTOM|wxEXPAND|wxTOP, 5 );
 	fgSizer4->Add( fgSizer11, 1, wxEXPAND, 5 );
-	this->SetSizer( fgSizer4 );
-	fgSizer4->Fit( this );
-
-    wxRect tbRect = GetMasterToolbarRect();
-    wxPoint pNew;
-    pNew.x = tbRect.x + tbRect.width + 4;
-    pNew.y = tbRect.x + tbRect.width + 4;  // Reasonable spot
-    Move( pNew);
-
-    int widthAvail =
-        GetCanvasByIndex(0)->GetClientSize().x - pNew.x;
-    wxSize sizef;
-    sizef.x = widthAvail;
-    sizef.y = 10 * GetCharHeight();   //Allow a few lines.
-    SetSize(sizef);
+	page->SetSizer( fgSizer4 );
+	AddDialogPage( this, page, m_sdbSizer1 );
 
 #endif
 
@@ -412,19 +412,9 @@ NewAlarmDialogBase::NewAlarmDialogBase( wxWindow* parent, wxWindowID id, const w
 	this->SetSizer( fgSizer40 );
 	this->Layout();
 
-#ifdef __OCPN__ANDROID__
-    wxRect tbRect = GetMasterToolbarRect();
-    wxPoint pNew;
-    pNew.x = tbRect.x + tbRect.width + 4;
-    pNew.y = tbRect.x + tbRect.width + 4;  // Reasonable spot
-    Move( pNew);
-
-    int widthAvail =
-        GetCanvasByIndex(0)->GetClientSize().x - pNew.x;
-    wxSize sizef;
-    sizef.x = widthAvail;
-    sizef.y = 10 * GetCharHeight();   //Allow a few lines.
-    SetSize(sizef);
+#ifdef OWN_TITLE_ROW
+    // Wide enough for the descriptions if there is room; the list scrolls
+    AddDialogTitleRow( this, wxSize( 100 * GetCharWidth(), 30 * GetCharHeight() ) );
 #else
     fgSizer40->Fit( this );
 	this->Centre( wxBOTH );
@@ -445,7 +435,7 @@ EditAlarmDialogBase::EditAlarmDialogBase( wxWindow* parent, wxWindowID id, const
 {
 	this->SetSizeHints( wxDefaultSize, wxDefaultSize );
 
-#ifndef __OCPN__ANDROID__
+#ifndef OWN_TITLE_ROW
     m_fgSizer = new wxFlexGridSizer( 0, 1, 0, 0 );
     m_fgSizer->AddGrowableRow( 0 );
     m_fgSizer->SetFlexibleDirection( wxBOTH );
@@ -667,9 +657,7 @@ EditAlarmDialogBase::EditAlarmDialogBase( wxWindow* parent, wxWindowID id, const
                              wxDefaultSize, wxLI_HORIZONTAL);
     m_fgSizer->Add(staticline5, 0, wxEXPAND | wxALL, 50);
 
-    this->Layout();
-    m_fgSizer->Fit( this );
-	this->Centre( wxBOTH );
+    // EditAlarmDialog adds the alarm's panel, then the title row and the size
 
 #endif
 	// Connect Events

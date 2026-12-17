@@ -30,6 +30,7 @@
 #include "EditAlarmDialog.h"
 #include "WatchdogUI.h"
 #include "watchdog_pi.h"
+#include "title_row.h"
 
 #include "WindPanel.h"
 #include "WeatherPanel.h"
@@ -62,24 +63,11 @@ EditAlarmDialog::EditAlarmDialog(wxWindow* parent, Alarm *alarm)
         m_cbNoData->Disable();
 
 
-#ifdef __OCPN__ANDROID__
+#ifdef OWN_TITLE_ROW
     m_fgSizer->Insert( 0, m_alarm->OpenPanel(m_scrollWin), 0, wxEXPAND, 5 );
-    Layout();
-
-    wxRect tbRect = GetMasterToolbarRect();
-    wxPoint pNew;
-    pNew.x = tbRect.x + tbRect.width + 4;
-    pNew.y = tbRect.x + tbRect.width + 4;  // Reasonable spot
-    Move( pNew);
-
-    //int widthAvail =
-    //        GetCanvasByIndex(0)->GetClientSize().x - pNew.x;
-    //int heightAvail =
-    //        GetCanvasByIndex(0)->GetClientSize().y - pNew.y;
-    //wxSize size;
-    //size.x = widthAvail;
-    //size.y = heightAvail;
-    m_fgSizer->Fit( this );
+    // The whole page scrolls if the screen is too small for it
+    AddDialogTitleRow( this, m_fgSizer->GetMinSize()
+        + wxSize( 4 * GetCharWidth(), 4 * GetCharHeight() ) );
 
 #else
     m_fgSizer->Insert( 0, m_alarm->OpenPanel(this), 1, wxEXPAND, 5 );
