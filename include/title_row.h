@@ -2,7 +2,8 @@
 //
 // Android draws no title bar, so there is nothing to drag and no X to tap.
 // The row has the caption, which moves the window when dragged, and an X.
-// A dialog with wxRESIZE_BORDER also gets a grip in its bottom right corner.
+// A dialog with wxRESIZE_BORDER also gets a grip in its bottom right corner:
+// in a row of its own, or laid over the corner of the contents.
 
 #ifndef _TITLE_ROW_H_
 #define _TITLE_ROW_H_
@@ -139,11 +140,13 @@ private:
 class ResizeGrip : public wxPanel
 {
 public:
-    ResizeGrip( wxTopLevelWindow *window ) :
+    // side: in text heights
+    ResizeGrip( wxTopLevelWindow *window, double side = 2 ) :
         wxPanel( window, wxID_ANY ), m_window( window )
     {
-        const int side = 2 * GetCharHeight();
-        SetMinSize( wxSize( side, side ) );
+        const int pixels = (int)( side * GetCharHeight() );
+        SetMinSize( wxSize( pixels, pixels ) );
+        SetSize( wxSize( pixels, pixels ) );
         Connect( wxEVT_PAINT, wxPaintEventHandler( ResizeGrip::OnPaint ), NULL, this );
         new FingerDrag( this,
             [this]() { m_startSize = m_window->GetSize(); },
@@ -207,8 +210,11 @@ inline void PlaceOnScreen( wxWindow *window, wxRect rect )
 // Call at the end of a dialog's constructor: adds the title row, and keeps
 // the dialog within the screen so that OK and Cancel can be reached.
 // wanted: size to use if there is room, for contents that scroll.
+// gripOver: the resize grip lies over the bottom right corner of the
+// contents, taking no height of its own. Not for a dialog with buttons there.
 // The X cancels a modal dialog; any other gets a close event, as on a desktop.
-inline void AddDialogTitleRow( wxDialog *dialog, const wxSize& wanted = wxDefaultSize )
+inline void AddDialogTitleRow( wxDialog *dialog, const wxSize& wanted = wxDefaultSize,
+                               bool gripOver = false )
 {
     // The dialog's own pan gesture would take the drags on the title row
     dialog->GetHandle()->ungrabGesture( Qt::PanGesture );
@@ -224,8 +230,20 @@ inline void AddDialogTitleRow( wxDialog *dialog, const wxSize& wanted = wxDefaul
     wxBoxSizer *outer = new wxBoxSizer( wxVERTICAL );
     outer->Add( row, 0, wxEXPAND, 0 );
     outer->Add( dialog->GetSizer(), 1, wxEXPAND, 0 );
-    if ( dialog->HasFlag( wxRESIZE_BORDER ) )
-        outer->Add( new ResizeGrip( dialog ), 0, wxALIGN_RIGHT, 0 );
+    if ( dialog->HasFlag( wxRESIZE_BORDER ) ) {
+        if ( gripOver ) {
+            // Outside the sizer, made after the contents so that it is above them
+            ResizeGrip *grip = new ResizeGrip( dialog, 1.5 );
+            dialog->Bind( wxEVT_SIZE, [dialog, grip]( wxSizeEvent& event ) {
+                const wxSize area = dialog->GetClientSize();
+                const wxSize side = grip->GetSize();
+                grip->Move( area.x - side.x, area.y - side.y );
+                grip->Raise();
+                event.Skip();
+            } );
+        } else
+            outer->Add( new ResizeGrip( dialog ), 0, wxALIGN_RIGHT, 0 );
+    }
     dialog->SetSizer( outer, false );
     dialog->SetMinSize( wxDefaultSize );
     dialog->Fit();

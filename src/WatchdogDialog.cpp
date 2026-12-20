@@ -36,6 +36,7 @@
 
 #ifdef __OCPN__ANDROID__
 #include "qdebug.h"
+#include <QtWidgets/QAbstractScrollArea>
 #endif
 
 /* XPM */
@@ -139,6 +140,11 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     m_lStatus->SetColumnWidth(ALARM_TYPE, wxLIST_AUTOSIZE);
     m_lStatus->SetColumnWidth(ALARM_STATUS, wxLIST_AUTOSIZE);
     m_lStatus->SetColumnWidth(ALARM_COUNT, wxLIST_AUTOSIZE);
+#else
+    // No horizontal scroll bar: the window is made wider instead, and a
+    // status too long for it ends in "..."
+    if (QAbstractScrollArea *area = qobject_cast<QAbstractScrollArea *>(m_lStatus->GetHandle()))
+        area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 #endif
 
     // The list's text: OpenCPN's dialog font, which follows the display
@@ -172,8 +178,9 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
 
 #ifdef OWN_TITLE_ROW
     const wxPoint place = GetPosition();
-    // Room for the title row and the resize grip as well
-    AddDialogTitleRow(this, wxSize(size.x, size.y + 4 * GetCharHeight()));
+    // Room for the title row as well. The resize grip lies over the
+    // corner of the list, so that it takes no row of its own.
+    AddDialogTitleRow(this, wxSize(size.x, size.y + 2 * GetCharHeight()), true);
     // Where it was moved and resized to last time, if it still fits
     long x, y, w, h;
     if (pConf->Read(_T("DialogPosX"), &x) && pConf->Read(_T("DialogPosY"), &y) &&
@@ -197,8 +204,9 @@ void WatchdogDialog::SetTextSize(int percent)
     font.SetPointSize(wxMax(1, (font.GetPointSize() * percent + 50) / 100));
     m_lStatus->SetFont(font);
 
-    // Check boxes as tall as the text, whatever the display scale
-    int imageRefSize = m_lStatus->GetCharHeight() * 15 / 10;
+    // Check boxes as tall as the text, whatever the display scale. The box
+    // fills its picture, so the rows are no taller than the text makes them.
+    int imageRefSize = m_lStatus->GetCharHeight();
     wxImageList *imglist = new wxImageList(imageRefSize, imageRefSize, true, 1);
 
     wxFileName fn;
@@ -220,7 +228,8 @@ void WatchdogDialog::SetTextSize(int percent)
     m_lStatus->AssignImageList(imglist, wxIMAGE_LIST_SMALL);
 #ifdef __OCPN__ANDROID__
     m_lStatus->GetHandle()->setIconSize(QSize(imageRefSize, imageRefSize));
-    m_lStatus->SetColumnWidth(ALARM_ENABLED, imageRefSize + m_lStatus->GetCharWidth());
+    // Wider than the box, to be easy to tap
+    m_lStatus->SetColumnWidth(ALARM_ENABLED, imageRefSize * 3 / 2 + m_lStatus->GetCharWidth());
     m_lStatus->SetColumnWidth(ALARM_TYPE, m_lStatus->GetCharWidth() * 10);
     m_lStatus->SetColumnWidth(ALARM_STATUS, m_lStatus->GetCharWidth() * 10);
     m_lStatus->SetColumnWidth(ALARM_COUNT, m_lStatus->GetCharWidth() * 3);
