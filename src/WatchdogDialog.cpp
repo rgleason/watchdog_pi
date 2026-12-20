@@ -36,7 +36,9 @@
 
 #ifdef __OCPN__ANDROID__
 #include "qdebug.h"
+#include <QtWidgets/QAbstractItemView>
 #include <QtWidgets/QAbstractScrollArea>
+#include <QtWidgets/QStyledItemDelegate>
 #endif
 
 /* XPM */
@@ -96,6 +98,39 @@ const char * check_xpm[] = {
 
 enum AlarmStatus { ALARM_ENABLED, ALARM_TYPE, ALARM_STATUS, ALARM_COUNT };
 
+#ifdef __OCPN__ANDROID__
+// Draws each row of the alarm list in its alarm's colour: red when it has
+// gone off, blue for a special one. Qt is told the colour directly, as the
+// colour wxWidgets sets may be lost to the style, and is dropped while the
+// row is selected. Takes the place of wxWidgets' own delegate, which only
+// edits the text in place, and this list's text is not edited.
+class AlarmColourDelegate : public QStyledItemDelegate
+{
+public:
+    AlarmColourDelegate(QObject *parent) : QStyledItemDelegate(parent) {}
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option,
+                         const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        const int row = index.row();
+        if (row < 0 || row >= (int)Alarm::s_Alarms.size())
+            return;      // the "right click to add alarms" row
+        const Alarm *alarm = Alarm::s_Alarms[row];
+        QColor colour;
+        if (alarm->m_bSpecial)
+            colour = QColor(0, 0, 255);
+        else if (alarm->m_bFired)
+            colour = QColor(255, 0, 0);
+        else
+            return;
+        option->palette.setColor(QPalette::Text, colour);
+        option->palette.setColor(QPalette::HighlightedText, colour);
+    }
+};
+#endif
+
 WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     : WatchdogDialogBase( parent ), m_watchdog_pi(_watchdog_pi)
 {
@@ -145,6 +180,9 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     // status too long for it ends in "..."
     if (QAbstractScrollArea *area = qobject_cast<QAbstractScrollArea *>(m_lStatus->GetHandle()))
         area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // Alarms that have gone off in red, drawn by Qt itself
+    if (QAbstractItemView *view = qobject_cast<QAbstractItemView *>(m_lStatus->GetHandle()))
+        view->setItemDelegate(new AlarmColourDelegate(view));
 #endif
 
     // The list's text: OpenCPN's dialog font, which follows the display
