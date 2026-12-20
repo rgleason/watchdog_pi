@@ -31,9 +31,9 @@
 #include <algorithm>
 
 #ifdef __OCPN__ANDROID__
-#include <QHeaderView>
-#include <QTreeView>
-#include <QTreeWidget>
+#include <QtWidgets/QHeaderView>
+#include <QtWidgets/QTreeView>
+#include <QtWidgets/QTreeWidget>
 #endif
 
 NewAlarmDialog::NewAlarmDialog(wxWindow* parent)

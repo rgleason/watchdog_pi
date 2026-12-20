@@ -19,11 +19,10 @@
 #include <wx/wx.h>
 #include <wx/scrolwin.h>
 
-#include <QEvent>
-#include <QMouseEvent>
-#include <QObject>
-#include <QTouchEvent>
-#include <QWidget>
+// Only QtCore's QEvent: the Qt of the Android builds lacks headers that
+// QMouseEvent and QTouchEvent need
+#include <QtCore/QEvent>
+#include <QtCore/QObject>
 
 // The part of the screen that windows may use: not under the status bar or
 // the navigation bar, as the whole display size would be
@@ -34,10 +33,10 @@ inline wxRect UsableScreen()
 
 // Follows one finger, or the mouse, on a window, in screen coordinates.
 //
-// This reads Qt's own touch and mouse events. The wx mouse and gesture events
-// are not reliable there: a label consumes the drags that Qt makes from
-// touches, and a pan gesture is reported in coordinates that move with the
-// window being dragged.
+// This watches Qt's own mouse events, which Qt also makes from touches on
+// Android, and takes the place from wxGetMousePosition(). The wx mouse and
+// gesture events are not reliable there: a label consumes the drags, and a
+// pan gesture is reported in coordinates that move with the window dragged.
 class FingerDrag : public QObject
 {
 public:
@@ -47,60 +46,30 @@ public:
         QObject( window->GetHandle() ), m_start( start ), m_drag( drag ),
         m_active( false )
     {
-        QWidget *widget = window->GetHandle();
-        widget->setAttribute( Qt::WA_AcceptTouchEvents );
-        widget->installEventFilter( this );
+        window->GetHandle()->installEventFilter( this );
     }
 
 protected:
     bool eventFilter( QObject *, QEvent *event ) override
     {
         switch ( event->type() ) {
-        case QEvent::TouchBegin:
-        case QEvent::TouchUpdate:
-        case QEvent::TouchEnd:
-        case QEvent::TouchCancel: {
-            const QTouchEvent *touch = static_cast<QTouchEvent *>( event );
-            if ( event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel
-                 || touch->touchPoints().isEmpty() ) {
-                m_active = false;
-            } else {
-                const QPoint p = touch->touchPoints().first().screenPos().toPoint();
-                Follow( event->type() == QEvent::TouchBegin, wxPoint( p.x(), p.y() ) );
-            }
-            event->accept();
-            return true;
-        }
         case QEvent::MouseButtonPress:
-        case QEvent::MouseMove:
-        case QEvent::MouseButtonRelease: {
-            const QMouseEvent *mouse = static_cast<QMouseEvent *>( event );
-            if ( event->type() == QEvent::MouseButtonRelease ) {
-                m_active = false;
-            } else {
-                if ( !( mouse->buttons() & Qt::LeftButton ) ) return false;
-                const QPoint p = mouse->globalPos();
-                Follow( event->type() == QEvent::MouseButtonPress, wxPoint( p.x(), p.y() ) );
-            }
+            m_active = true;
+            m_origin = ::wxGetMousePosition();
+            m_start();
             return true;
-        }
+        case QEvent::MouseMove:
+            if ( m_active ) m_drag( ::wxGetMousePosition() - m_origin );
+            return true;
+        case QEvent::MouseButtonRelease:
+            m_active = false;
+            return true;
         default:
             return false;
         }
     }
 
 private:
-    void Follow( bool begin, const wxPoint& finger )
-    {
-        if ( begin || !m_active ) {
-            m_active = true;
-            m_origin = finger;
-            m_start();
-        } else {
-            m_drag( finger - m_origin );
-        }
-    }
-
     std::function<void()> m_start;
     std::function<void( const wxPoint& )> m_drag;
     bool m_active;
