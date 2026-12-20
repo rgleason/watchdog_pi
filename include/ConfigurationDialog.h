@@ -41,7 +41,7 @@ public:
     ConfigurationDialog( watchdog_pi &_watchdog_pi, wxWindow* parent);
 
     void OnEnabled( wxCommandEvent& event );
-    void OnFont( wxFontPickerEvent& event );
+    void OnTextSize( wxSpinEvent& event );
 
 private:
     void OnInformation( wxCommandEvent& event );

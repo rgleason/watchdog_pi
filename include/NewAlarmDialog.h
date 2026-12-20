@@ -41,6 +41,8 @@ public:
     int GetSelectedAlarmType() const; // added to sort alarmtypes alphabetically
 
 private:
+    void FitToList();
+
     // added to sort alarmtypes alphabetically 
     struct AlarmTypeEntry {
         int id;

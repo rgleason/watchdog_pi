@@ -33,6 +33,7 @@
 
 #include "watchdog_pi.h"
 #include "WatchdogDialog.h"
+#include "keep_on_screen.h"
 #include "ConfigurationDialog.h"
 #include "WatchdogPropertiesDialog.h"
 #include "icons.h"
@@ -252,7 +253,19 @@ int watchdog_pi::GetPlugInVersionPost()
 
 wxBitmap *watchdog_pi::GetPlugInBitmap()
 {
-      return new wxBitmap(_img_watchdog->ConvertToImage().Copy());
+      // OpenCPN scales this to the plugin list's icon size for the display,
+      // so draw the SVG large enough to stay sharp at 200% and more.
+      // Android already shows the built in picture well there.
+      static wxBitmap bitmap;
+      if (!bitmap.IsOk()) {
+#if defined(PLUGIN_USE_SVG) && !defined(__OCPN__ANDROID__)
+            if (wxFileExists(_svg_watchdog))
+                  bitmap = GetBitmapFromSVGFile(_svg_watchdog, 96, 96);
+#endif
+            if (!bitmap.IsOk())
+                  bitmap = *_img_watchdog;
+      }
+      return &bitmap;
 }
 
 wxString watchdog_pi::GetCommonName()
@@ -321,6 +334,7 @@ void watchdog_pi::OnToolbarToolCallback(int id)
     }
 
     m_WatchdogDialog->Show(!m_WatchdogDialog->IsShown());
+    SetToolbarState(m_WatchdogDialog->IsShown());
     if(m_WatchdogDialog->IsShown()) {
         m_bWatchdogDialogShown = true;
         m_WatchdogDialog->UpdateAlarms();
@@ -329,6 +343,11 @@ void watchdog_pi::OnToolbarToolCallback(int id)
     wxPoint p = m_WatchdogDialog->GetPosition();
     m_WatchdogDialog->Move(0, 0);        // workaround for gtk autocentre dialog behavior
     m_WatchdogDialog->Move(p);
+#ifndef __OCPN__ANDROID__
+    // The screens may have changed since it was last shown
+    if(m_WatchdogDialog->IsShown())
+        KeepOnScreen(m_WatchdogDialog);
+#endif
 }
 
 void watchdog_pi::OnContextMenuItemCallback(int id)

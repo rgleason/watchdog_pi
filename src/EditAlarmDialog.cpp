@@ -31,6 +31,7 @@
 #include "WatchdogUI.h"
 #include "watchdog_pi.h"
 #include "title_row.h"
+#include "keep_on_screen.h"
 
 #include "WindPanel.h"
 #include "WeatherPanel.h"
@@ -72,6 +73,9 @@ EditAlarmDialog::EditAlarmDialog(wxWindow* parent, Alarm *alarm)
 #else
     m_fgSizer->Insert( 0, m_alarm->OpenPanel(this), 1, wxEXPAND, 5 );
     m_fgSizer->Fit( this );
+    Centre( wxBOTH );
+    // Fitted to the alarm's panel, it can be taller than a scaled screen
+    KeepOnScreen( this );
 #endif
 
 }

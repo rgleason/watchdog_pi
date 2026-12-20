@@ -29,11 +29,14 @@ void initialize_images(void)
       fn.SetPath(GetPluginDataDir("watchdog_pi"));
       fn.AppendDir(_T("data"));
 
-      fn.SetFullName(_T("watchdog_pi.svg"));
+      // Not the old names: OpenCPN on Android keeps each icon it has drawn,
+      // by file name, and would go on showing the icon drawn from the old
+      // files, which had no viewBox and so could not be scaled there.
+      fn.SetFullName(_T("watchdog_pi_tool.svg"));
       _svg_watchdog = fn.GetFullPath();
       wxLogMessage(_T("Loading toolbar icon: ") + _svg_watchdog); 
 
-      fn.SetFullName(_T("watchdog_pi_toggled.svg"));
+      fn.SetFullName(_T("watchdog_pi_tool_toggled.svg"));
       _svg_watchdog_toggled = fn.GetFullPath();
       wxLogMessage(_T("Loading toolbar icon: ") + _svg_watchdog_toggled); 
 #endif

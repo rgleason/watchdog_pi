@@ -3217,7 +3217,11 @@ public:
                 wxString xte_text = wxString::Format("XTE: %.2f", fabs(m_current_xte));
                 if(m_XTEUnits == 0) xte_text += "m"; else xte_text += "nm";
                 
-                wxPoint text_pos = wxPoint((boat_pos.x + track_point.x) / 2, (boat_pos.y + track_point.y) / 2 - 15);
+                // OpenCPN's dialog font, so that it follows the display scale
+                dc.SetFont(*GetOCPNScaledFont_PlugIn(_("Dialog")));
+                wxCoord text_w, text_h;
+                dc.GetTextExtent(xte_text, &text_w, &text_h);
+                wxPoint text_pos = wxPoint((boat_pos.x + track_point.x) / 2, (boat_pos.y + track_point.y) / 2 - text_h);
                 dc.SetTextForeground(*wxBLUE);
                 dc.DrawText(xte_text, text_pos.x, text_pos.y);
             }

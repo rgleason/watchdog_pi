@@ -26,7 +26,15 @@
 
 #include "watchdog_pi.h"
 #include "NewAlarmDialog.h"
+#include "title_row.h"
+#include "keep_on_screen.h"
 #include <algorithm>
+
+#ifdef __OCPN__ANDROID__
+#include <QHeaderView>
+#include <QTreeView>
+#include <QTreeWidget>
+#endif
 
 NewAlarmDialog::NewAlarmDialog(wxWindow* parent)
     : NewAlarmDialogBase(parent)
@@ -64,9 +72,61 @@ NewAlarmDialog::NewAlarmDialog(wxWindow* parent)
         m_lAlarmType->SetItem(idx, 1, entry.description);
     }
 
-    // Auto-size columns
-    m_lAlarmType->SetColumnWidth(0, wxLIST_AUTOSIZE);
-    m_lAlarmType->SetColumnWidth(1, wxLIST_AUTOSIZE);
+    FitToList();
+}
+
+// Columns as wide as their longest text, the heading included, and the
+// dialog as big as the list, or as much of it as fits on the screen.
+void NewAlarmDialog::FitToList()
+{
+    const wxString headings[2] = { _("Alarm Type"), _("Description") };
+    const int pad = 3 * m_lAlarmType->GetCharWidth();
+    wxSize list(0, 0);
+    for(int col = 0; col < 2; col++) {
+        int width = m_lAlarmType->GetTextExtent(headings[col]).x;
+        for(const auto& entry : m_alarmTypeList)
+            width = wxMax(width, m_lAlarmType->GetTextExtent(
+                col == 0 ? entry.label : entry.description).x);
+        m_lAlarmType->SetColumnWidth(col, width + pad);
+        list.x += width + pad;
+    }
+
+    int rowHeight = 0, headingHeight = 0;
+#ifdef __OCPN__ANDROID__
+    if(QTreeView *tree = qobject_cast<QTreeView *>(m_lAlarmType->GetHandle())) {
+        // Qt centres the headings, and stretches the last column to the edge
+        tree->header()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        rowHeight = static_cast<QAbstractItemView *>(tree)->sizeHintForRow(0);
+        headingHeight = tree->header()->sizeHint().height();
+    }
+    if(QTreeWidget *tree = qobject_cast<QTreeWidget *>(m_lAlarmType->GetHandle()))
+        for(int i = 0; i < tree->topLevelItemCount(); i++)
+            for(int col = 0; col < 2; col++)
+                tree->topLevelItem(i)->setTextAlignment(col, Qt::AlignLeft | Qt::AlignVCenter);
+#else
+    wxRect rect;
+    if(m_lAlarmType->GetItemRect(0, rect))
+        rowHeight = rect.height;
+#endif
+    if(rowHeight <= 0)
+        rowHeight = 3 * m_lAlarmType->GetCharHeight() / 2;
+    if(headingHeight <= 0)
+        headingHeight = rowHeight + m_lAlarmType->GetCharHeight() / 2;
+
+    // Room for a scroll bar and the border as well
+    list.x += 3 * m_lAlarmType->GetCharWidth();
+    list.y = headingHeight + rowHeight * (int)m_alarmTypeList.size()
+        + m_lAlarmType->GetCharHeight();
+
+    // The rest of the dialog stays as it is laid out now
+    const wxSize wanted = GetSize() - m_lAlarmType->GetSize() + list;
+#ifdef OWN_TITLE_ROW
+    FitDialogToScreen(this, wanted);
+#else
+    SetSize(wanted);
+    Centre(wxBOTH);
+    KeepOnScreen(this);
+#endif
 }
 // added to sort alarmtypes alphabetically
 int NewAlarmDialog::GetSelectedAlarmType() const

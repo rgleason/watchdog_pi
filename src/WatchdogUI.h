@@ -139,13 +139,13 @@ class ConfigurationDialogBase : public wxDialog
 		wxRadioButton* m_rbVisible;
 		wxRadioButton* m_rbNever;
 		wxStaticText* m_staticText61;
-		wxFontPickerCtrl* m_font;
+		wxSpinCtrl* m_sTextSize;
 		wxStdDialogButtonSizer* m_sdbSizer1;
 		wxButton* m_sdbSizer1OK;
 
 		// Virtual event handlers, override them in your derived class
 		virtual void OnEnabled( wxCommandEvent& event ) { event.Skip(); }
-		virtual void OnFont( wxFontPickerEvent& event ) { event.Skip(); }
+		virtual void OnTextSize( wxSpinEvent& event ) { event.Skip(); }
 
 
 	public:
@@ -439,7 +439,7 @@ class DepthPanel : public wxPanel
         wxChoice* m_cUnits;
 		wxTextCtrl* m_tDepth;
 
-		DepthPanel( wxWindow* parent, wxWindowID id = wxID_ANY, const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxSize( 500,300 ), long style = wxTAB_TRAVERSAL, const wxString& name = wxEmptyString );
+		DepthPanel( wxWindow* parent, wxWindowID id = wxID_ANY, const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxDefaultSize, long style = wxTAB_TRAVERSAL, const wxString& name = wxEmptyString );
 
 		~DepthPanel();
 

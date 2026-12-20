@@ -70,9 +70,9 @@ set(LONG_DESCRIPTION "Set alarms for changing conditions, boundaries, cog, landf
 
 set(VERSION_MAJOR "2")
 set(VERSION_MINOR "5")
-set(VERSION_PATCH "7")
+set(VERSION_PATCH "8")
 set(VERSION_TWEAK "0")
-set(VERSION_DATE "16/12/2026") # DD/MM/YYYY format
+set(VERSION_DATE "19/12/2026") # DD/MM/YYYY format
 set(OCPN_MIN_VERSION "ov58")
 
 set(OCPN_API_VERSION_MAJOR "1")
@@ -190,6 +190,7 @@ SET(HDRS
   include/msvcdefs.h
   include/NewAlarmDialog.h
   include/pypilot_client.h
+  include/keep_on_screen.h
   include/title_row.h
   include/watchdog_pi.h
   include/WatchdogDialog.h

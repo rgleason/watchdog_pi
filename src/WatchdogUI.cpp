@@ -9,6 +9,7 @@
 #include <cstdint>  // ocpn_plugin.h needs it (newer GCC)
 #include "ocpn_plugin.h"
 #include "title_row.h"
+#include "keep_on_screen.h"
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -30,7 +31,7 @@ WatchdogDialogBase::WatchdogDialogBase( wxWindow* parent, wxWindowID id, const w
 	m_lStatus = new wxListCtrl( this, wxID_ANY, wxDefaultPosition, wxSize( -1,-1 ),
                                 wxLC_NO_HEADER | wxLC_REPORT | wxLC_HRULES );
     m_lStatus->SetFont(dFont);     // Default
-    m_lStatus->SetMinSize( wxSize( 300,50 ) );
+    m_lStatus->SetMinSize( wxSize( 35 * GetCharWidth(), 3 * GetCharHeight() ) );
 
 	fgSizer8->Add( m_lStatus, 1, wxALL|wxEXPAND, 5 );
 
@@ -119,6 +120,9 @@ WatchdogDialogBase::~WatchdogDialogBase()
 
 WatchdogPropertiesDialogBase::WatchdogPropertiesDialogBase( wxWindow* parent, wxWindowID id, const wxString& title, const wxPoint& pos, const wxSize& size, long style ) : wxDialog( parent, id, title, pos, size, style )
 {
+	// OpenCPN's dialog font, as in the other Watchdog dialogs
+	SetFont( *GetOCPNScaledFont_PlugIn( _("Dialog") ) );
+
 	this->SetSizeHints( wxDefaultSize, wxDefaultSize );
 
 #ifdef OWN_TITLE_ROW
@@ -213,6 +217,7 @@ WatchdogPropertiesDialogBase::WatchdogPropertiesDialogBase( wxWindow* parent, wx
 	m_fgSizerProperties->Fit( this );
 
 	this->Centre( wxBOTH );
+	KeepOnScreen( this );
 #endif
 
 	// Connect Events
@@ -274,13 +279,12 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	fgSizer11->SetFlexibleDirection( wxBOTH );
 	fgSizer11->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_staticText61 = new wxStaticText( this, wxID_ANY, _("Font"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticText61 = new wxStaticText( this, wxID_ANY, _("Alarm list text size (%)"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticText61->Wrap( -1 );
-	fgSizer11->Add( m_staticText61, 0, wxALL, 5 );
+	fgSizer11->Add( m_staticText61, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5 );
 
-	m_font = new wxFontPickerCtrl( this, wxID_ANY, wxNullFont, wxDefaultPosition, wxDefaultSize, wxFNTP_DEFAULT_STYLE );
-	m_font->SetMaxPointSize( 100 );
-	fgSizer11->Add( m_font, 0, wxALL, 5 );
+	m_sTextSize = new wxSpinCtrl( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 9 * GetCharWidth(), -1 ), wxSP_ARROW_KEYS, 50, 300, 100 );
+	fgSizer11->Add( m_sTextSize, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5 );
 
 	m_sdbSizer1 = new wxStdDialogButtonSizer();
 	m_sdbSizer1OK = new wxButton( this, wxID_OK );
@@ -298,6 +302,7 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	fgSizer4->Fit( this );
 
 	this->Centre( wxBOTH );
+	KeepOnScreen( this );
 
 #else
     wxWindow* page = NewScrolledPage( this );
@@ -339,15 +344,12 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	fgSizer11->SetFlexibleDirection( wxBOTH );
 	fgSizer11->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_staticText61 = new wxStaticText( page, wxID_ANY, _("Font"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticText61 = new wxStaticText( page, wxID_ANY, _("Alarm list text size (%)"), wxDefaultPosition, wxDefaultSize, 0 );
 	m_staticText61->Wrap( -1 );
-	fgSizer11->Add( m_staticText61, 0, wxALL, 5 );
-    m_staticText61->Hide();
+	fgSizer11->Add( m_staticText61, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5 );
 
-	m_font = new wxFontPickerCtrl( page, wxID_ANY, wxNullFont, wxDefaultPosition, wxDefaultSize, wxFNTP_DEFAULT_STYLE );
-	m_font->SetMaxPointSize( 100 );
-	fgSizer11->Add( m_font, 0, wxALL, 5 );
-    m_font->SetSize(1,1);
+	m_sTextSize = new wxSpinCtrl( page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 9 * GetCharWidth(), -1 ), wxSP_ARROW_KEYS, 50, 300, 100 );
+	fgSizer11->Add( m_sTextSize, 0, wxALL|wxALIGN_CENTER_VERTICAL, 5 );
 
 	m_sdbSizer1 = new wxStdDialogButtonSizer();
 	m_sdbSizer1OK = new wxButton( this, wxID_OK );
@@ -365,7 +367,7 @@ ConfigurationDialogBase::ConfigurationDialogBase( wxWindow* parent, wxWindowID i
 	m_rbOnce->Connect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
 	m_rbVisible->Connect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
 	m_rbNever->Connect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
-	m_font->Connect( wxEVT_COMMAND_FONTPICKER_CHANGED, wxFontPickerEventHandler( ConfigurationDialogBase::OnFont ), NULL, this );
+	m_sTextSize->Connect( wxEVT_COMMAND_SPINCTRL_UPDATED, wxSpinEventHandler( ConfigurationDialogBase::OnTextSize ), NULL, this );
 
 }
 
@@ -376,7 +378,7 @@ ConfigurationDialogBase::~ConfigurationDialogBase()
 	m_rbOnce->Disconnect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
 	m_rbVisible->Disconnect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
 	m_rbNever->Disconnect( wxEVT_COMMAND_RADIOBUTTON_SELECTED, wxCommandEventHandler( ConfigurationDialogBase::OnEnabled ), NULL, this );
-	m_font->Disconnect( wxEVT_COMMAND_FONTPICKER_CHANGED, wxFontPickerEventHandler( ConfigurationDialogBase::OnFont ), NULL, this );
+	m_sTextSize->Disconnect( wxEVT_COMMAND_SPINCTRL_UPDATED, wxSpinEventHandler( ConfigurationDialogBase::OnTextSize ), NULL, this );
 
 }
 
@@ -413,11 +415,12 @@ NewAlarmDialogBase::NewAlarmDialogBase( wxWindow* parent, wxWindowID id, const w
 	this->Layout();
 
 #ifdef OWN_TITLE_ROW
-    // Wide enough for the descriptions if there is room; the list scrolls
-    AddDialogTitleRow( this, wxSize( 100 * GetCharWidth(), 30 * GetCharHeight() ) );
+    // NewAlarmDialog sizes it to the list once the list is filled
+    AddDialogTitleRow( this );
 #else
     fgSizer40->Fit( this );
 	this->Centre( wxBOTH );
+	KeepOnScreen( this );
 #endif
 
 	// Connect Events
@@ -491,7 +494,7 @@ EditAlarmDialogBase::EditAlarmDialogBase( wxWindow* parent, wxWindowID id, const
     fgSizer37->SetFlexibleDirection( wxBOTH );
     fgSizer37->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-    m_sDelay = new wxSpinCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 60,-1 ), wxSP_ARROW_KEYS, 0, 3600, 0 );
+    m_sDelay = new wxSpinCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 9 * GetCharWidth(), -1 ), wxSP_ARROW_KEYS, 0, 3600, 0 );
     fgSizer37->Add( m_sDelay, 0, wxALL, 5 );
 
     m_staticText57 = new wxStaticText( sbSizer4->GetStaticBox(), wxID_ANY, _("Seconds"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -607,7 +610,7 @@ EditAlarmDialogBase::EditAlarmDialogBase( wxWindow* parent, wxWindowID id, const
 	fgSizer37->SetFlexibleDirection( wxBOTH );
 	fgSizer37->SetNonFlexibleGrowMode( wxFLEX_GROWMODE_SPECIFIED );
 
-	m_sDelay = new wxSpinCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 60,-1 ), wxSP_ARROW_KEYS, 0, 3600, 0 );
+	m_sDelay = new wxSpinCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 9 * GetCharWidth(), -1 ), wxSP_ARROW_KEYS, 0, 3600, 0 );
 	fgSizer37->Add( m_sDelay, 0, wxALL, 5 );
 
 	m_staticText57 = new wxStaticText( sbSizer4->GetStaticBox(), wxID_ANY, _("Seconds"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -876,7 +879,7 @@ SpeedPanel::SpeedPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, con
 	m_staticText44->Wrap( -1 );
 	fgSizer14->Add( m_staticText44, 0, wxALL, 5 );
 
-	m_tSpeed = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1"), wxDefaultPosition, wxSize(80,-1), 0 );
+	m_tSpeed = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1"), wxDefaultPosition, wxSize( 11 * GetCharWidth(), -1 ), 0 );
 	#ifdef __WXGTK__
 	if ( !m_tSpeed->HasFlag( wxTE_MULTILINE ) )
 	{
@@ -1063,7 +1066,7 @@ WeatherPanelBase::WeatherPanelBase( wxWindow* parent, wxWindowID id, const wxPoi
 	m_staticText511->Wrap( -1 );
 	fgSizer14->Add( m_staticText511, 0, wxALL, 5 );
 
-	m_tValue = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1010"), wxDefaultPosition, wxSize(80,-1), 0 );
+	m_tValue = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1010"), wxDefaultPosition, wxSize( 11 * GetCharWidth(), -1 ), 0 );
 	fgSizer14->Add( m_tValue, 0, wxALL, 5 );
 
 	m_stUnits = new wxStaticText( sbSizer7->GetStaticBox(), wxID_ANY, _("mBar/C/%"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -1176,7 +1179,7 @@ NMEADataPanel::NMEADataPanel( wxWindow* parent, wxWindowID id, const wxPoint& po
 	m_staticText35->Wrap( -1 );
 	fgSizer19->Add( m_staticText35, 0, wxALL, 5 );
 
-	m_sSeconds = new wxSpinCtrl( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 60,-1 ), wxSP_ARROW_KEYS, 1, 10000, 10 );
+	m_sSeconds = new wxSpinCtrl( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize( 9 * GetCharWidth(), -1 ), wxSP_ARROW_KEYS, 1, 10000, 10 );
 	fgSizer19->Add( m_sSeconds, 0, wxALL, 5 );
 
 	m_staticText13 = new wxStaticText( this, wxID_ANY, _("seconds"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -1223,7 +1226,7 @@ DepthPanel::DepthPanel( wxWindow* parent, wxWindowID id, const wxPoint& pos, con
 	m_staticText44->Wrap( -1 );
 	fgSizer14->Add( m_staticText44, 0, wxALL, 5 );
 
-	m_tDepth = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1"), wxDefaultPosition, wxSize(80,-1), 0 );
+	m_tDepth = new wxTextCtrl( sbSizer7->GetStaticBox(), wxID_ANY, _("1"), wxDefaultPosition, wxSize( 11 * GetCharWidth(), -1 ), 0 );
 	#ifdef __WXGTK__
 	if ( !m_tDepth->HasFlag( wxTE_MULTILINE ) )
 	{
@@ -1299,7 +1302,7 @@ LandFallPanel::LandFallPanel( wxWindow* parent, wxWindowID id, const wxPoint& po
 	m_rbDistance = new wxRadioButton( this, wxID_ANY, _("GPS fix is <"), wxDefaultPosition, wxDefaultSize, 0 );
 	fgSizer10->Add( m_rbDistance, 0, wxALL, 5 );
 
-	m_tDistance = new wxTextCtrl( this, wxID_ANY, _("3"), wxDefaultPosition, wxSize(80,-1), 0 );
+	m_tDistance = new wxTextCtrl( this, wxID_ANY, _("3"), wxDefaultPosition, wxSize( 11 * GetCharWidth(), -1 ), 0 );
 	#ifdef __WXGTK__
 	if ( !m_tDistance->HasFlag( wxTE_MULTILINE ) )
 	{
@@ -1368,7 +1371,7 @@ BoundaryPanel::BoundaryPanel( wxWindow* parent, wxWindowID id, const wxPoint& po
 	m_rbDistance = new wxRadioButton( this, GPSFIX, _("GPS fix is <"), wxDefaultPosition, wxDefaultSize, 0 );
 	fgSizer10->Add( m_rbDistance, 0, wxALL, 5 );
 
-	m_tDistance = new wxTextCtrl( this, wxID_ANY, _("3"), wxDefaultPosition, wxSize(80,-1), 0 );
+	m_tDistance = new wxTextCtrl( this, wxID_ANY, _("3"), wxDefaultPosition, wxSize( 11 * GetCharWidth(), -1 ), 0 );
 	#ifdef __WXGTK__
 	if ( !m_tDistance->HasFlag( wxTE_MULTILINE ) )
 	{

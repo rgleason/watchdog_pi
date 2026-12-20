@@ -2,6 +2,7 @@
 //
 // Android draws no title bar, so there is nothing to drag and no X to tap.
 // The row has the caption, which moves the window when dragged, and an X.
+// A dialog with wxRESIZE_BORDER also gets a grip in its bottom right corner.
 
 #ifndef _TITLE_ROW_H_
 #define _TITLE_ROW_H_
@@ -13,14 +14,98 @@
 #ifdef OWN_TITLE_ROW
 
 #include <functional>
+#include <initializer_list>
 
 #include <wx/wx.h>
-#include <wx/aui/aui.h>
 #include <wx/scrolwin.h>
 
-#ifdef __OCPN__ANDROID__
-#include <wx/qt/private/wxQtGesture.h>
-#endif
+#include <QEvent>
+#include <QMouseEvent>
+#include <QObject>
+#include <QTouchEvent>
+#include <QWidget>
+
+// The part of the screen that windows may use: not under the status bar or
+// the navigation bar, as the whole display size would be
+inline wxRect UsableScreen()
+{
+    return ::wxGetClientDisplayRect();
+}
+
+// Follows one finger, or the mouse, on a window, in screen coordinates.
+//
+// This reads Qt's own touch and mouse events. The wx mouse and gesture events
+// are not reliable there: a label consumes the drags that Qt makes from
+// touches, and a pan gesture is reported in coordinates that move with the
+// window being dragged.
+class FingerDrag : public QObject
+{
+public:
+    // start: a finger is down; drag: it has moved this far since then.
+    FingerDrag( wxWindow *window, std::function<void()> start,
+                std::function<void( const wxPoint& )> drag ) :
+        QObject( window->GetHandle() ), m_start( start ), m_drag( drag ),
+        m_active( false )
+    {
+        QWidget *widget = window->GetHandle();
+        widget->setAttribute( Qt::WA_AcceptTouchEvents );
+        widget->installEventFilter( this );
+    }
+
+protected:
+    bool eventFilter( QObject *, QEvent *event ) override
+    {
+        switch ( event->type() ) {
+        case QEvent::TouchBegin:
+        case QEvent::TouchUpdate:
+        case QEvent::TouchEnd:
+        case QEvent::TouchCancel: {
+            const QTouchEvent *touch = static_cast<QTouchEvent *>( event );
+            if ( event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel
+                 || touch->touchPoints().isEmpty() ) {
+                m_active = false;
+            } else {
+                const QPoint p = touch->touchPoints().first().screenPos().toPoint();
+                Follow( event->type() == QEvent::TouchBegin, wxPoint( p.x(), p.y() ) );
+            }
+            event->accept();
+            return true;
+        }
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseMove:
+        case QEvent::MouseButtonRelease: {
+            const QMouseEvent *mouse = static_cast<QMouseEvent *>( event );
+            if ( event->type() == QEvent::MouseButtonRelease ) {
+                m_active = false;
+            } else {
+                if ( !( mouse->buttons() & Qt::LeftButton ) ) return false;
+                const QPoint p = mouse->globalPos();
+                Follow( event->type() == QEvent::MouseButtonPress, wxPoint( p.x(), p.y() ) );
+            }
+            return true;
+        }
+        default:
+            return false;
+        }
+    }
+
+private:
+    void Follow( bool begin, const wxPoint& finger )
+    {
+        if ( begin || !m_active ) {
+            m_active = true;
+            m_origin = finger;
+            m_start();
+        } else {
+            m_drag( finger - m_origin );
+        }
+    }
+
+    std::function<void()> m_start;
+    std::function<void( const wxPoint& )> m_drag;
+    bool m_active;
+    wxPoint m_origin;
+};
 
 class TitleRow : public wxPanel
 {
@@ -32,10 +117,9 @@ public:
               std::function<void( const wxPoint& )> move,
               std::function<void()> close ) :
         wxPanel( parent, wxID_ANY ),
-        m_getRect( getRect ), m_move( move ), m_close( close ),
-        m_dragging( false )
+        m_getRect( getRect ), m_move( move ), m_close( close )
     {
-        const int height = 2 * GetCharHeight();
+        const int height = GetRowHeight();
         wxBoxSizer *sizer = new wxBoxSizer( wxHORIZONTAL );
         m_text = new wxStaticText( this, wxID_ANY, caption, wxDefaultPosition,
                                    wxDefaultSize, wxST_NO_AUTORESIZE );
@@ -50,103 +134,105 @@ public:
 
         m_button->Connect( wxEVT_COMMAND_BUTTON_CLICKED,
                            wxCommandEventHandler( TitleRow::OnClose ), NULL, this );
-        m_text->Connect( wxEVT_LEFT_DOWN, wxMouseEventHandler( TitleRow::OnMouse ), NULL, this );
-        m_text->Connect( wxEVT_LEFT_UP, wxMouseEventHandler( TitleRow::OnMouse ), NULL, this );
-        m_text->Connect( wxEVT_MOTION, wxMouseEventHandler( TitleRow::OnMouse ), NULL, this );
-#ifdef __OCPN__ANDROID__
-        m_text->GetHandle()->setAttribute( Qt::WA_AcceptTouchEvents );
-        m_text->GetHandle()->grabGesture( Qt::PanGesture );
-        m_text->Connect( wxEVT_QT_PANGESTURE,
-                         (wxObjectEventFunction)(wxEventFunction)&TitleRow::OnPan, NULL, this );
-#endif
-    }
-
-    void SetCaption( const wxString& caption )
-    {
-        if ( m_text->GetLabel() != caption ) m_text->SetLabel( caption );
+        // The caption and the space around it both move the window
+        for ( wxWindow *w : { (wxWindow *)m_text, (wxWindow *)this } )
+            new FingerDrag( w,
+                [this]() { m_startPos = m_getRect().GetPosition(); },
+                [this]( const wxPoint& moved ) { DragTo( m_startPos + moved ); } );
     }
 
     int GetRowHeight() const { return 2 * GetCharHeight(); }
 
 private:
-    void StartDrag( const wxPoint& finger )
+    void DragTo( wxPoint pos )
     {
-        m_dragging = true;
-        m_startFinger = finger;
-        m_startPos = m_getRect().GetPosition();
-    }
-
-    void DragTo( const wxPoint& finger )
-    {
-        if ( !m_dragging ) return;
-        const wxSize screen = ::wxGetDisplaySize();
+        const wxRect screen = UsableScreen();
         const wxRect rect = m_getRect();
-        wxPoint pos = m_startPos + finger - m_startFinger;
         // A window wider than the screen can be pulled left to reach the X.
         // The title itself always stays on the screen.
-        const int spare = screen.x - rect.width;
-        pos.x = wxMax( wxMin( 0, spare ), wxMin( pos.x, wxMax( 0, spare ) ) );
-        pos.y = wxMax( 0, wxMin( pos.y, screen.y - GetRowHeight() ) );
+        const int spare = screen.width - rect.width;
+        pos.x = wxMax( screen.x + wxMin( 0, spare ), wxMin( pos.x, screen.x + wxMax( 0, spare ) ) );
+        pos.y = wxMax( screen.y, wxMin( pos.y, screen.GetBottom() + 1 - GetRowHeight() ) );
         if ( pos != rect.GetPosition() ) m_move( pos );
     }
 
     void OnClose( wxCommandEvent& WXUNUSED( event ) ) { m_close(); }
 
-#ifdef __OCPN__ANDROID__
-    void OnPan( wxQT_PanGestureEvent& event )
-    {
-        switch ( event.GetState() ) {
-        case GestureStarted:
-            StartDrag( event.GetCursorPos() );
-            break;
-        case GestureUpdated:
-            DragTo( event.GetCursorPos() );
-            break;
-        default:
-            m_dragging = false;
-            break;
-        }
-    }
-#endif
-
-    // In case the touch arrives as a mouse event instead of a gesture
-    void OnMouse( wxMouseEvent& event )
-    {
-        if ( event.LeftDown() )
-            StartDrag( ::wxGetMousePosition() );
-        else if ( event.LeftUp() )
-            m_dragging = false;
-        else if ( event.LeftIsDown() )
-            DragTo( ::wxGetMousePosition() );
-    }
-
     std::function<wxRect()> m_getRect;
     std::function<void( const wxPoint& )> m_move;
     std::function<void()> m_close;
-    bool m_dragging;
-    wxPoint m_startFinger, m_startPos;
+    wxPoint m_startPos;
     wxStaticText *m_text;
     wxButton *m_button;
 };
 
-// Title row for a window that is a pane of OpenCPN's wxAuiManager
-inline TitleRow *NewPaneTitleRow( wxWindow *window, wxAuiManager *mgr,
-                                  const wxString& caption, std::function<void()> close )
+// Drag it to resize the window, as with the corner of a desktop window
+class ResizeGrip : public wxPanel
 {
-    return new TitleRow( window, caption,
-        [window, mgr]() {
-            wxAuiPaneInfo& pane = mgr->GetPane( window );
-            if ( pane.IsOk() && pane.frame ) return pane.frame->GetRect();
-            return wxRect( window->ClientToScreen( wxPoint( 0, 0 ) ), window->GetSize() );
-        },
-        [window, mgr]( const wxPoint& pos ) {
-            wxAuiPaneInfo& pane = mgr->GetPane( window );
-            if ( !pane.IsOk() ) return;
-            // Not dockable, or it would stick to the screen edge when moved there
-            pane.FloatingPosition( pos ).Float().Dockable( false );
-            mgr->Update();
-        },
-        close );
+public:
+    ResizeGrip( wxTopLevelWindow *window ) :
+        wxPanel( window, wxID_ANY ), m_window( window )
+    {
+        const int side = 2 * GetCharHeight();
+        SetMinSize( wxSize( side, side ) );
+        Connect( wxEVT_PAINT, wxPaintEventHandler( ResizeGrip::OnPaint ), NULL, this );
+        new FingerDrag( this,
+            [this]() { m_startSize = m_window->GetSize(); },
+            [this]( const wxPoint& moved ) { ResizeBy( moved ); } );
+    }
+
+private:
+    void ResizeBy( const wxPoint& moved )
+    {
+        const wxRect screen = UsableScreen();
+        const wxPoint pos = m_window->GetPosition();
+        // Not smaller than the title row and a few lines, not past the screen
+        wxSize size = m_startSize + wxSize( moved.x, moved.y );
+        size.IncTo( wxSize( 20 * GetCharWidth(), 8 * GetCharHeight() ) );
+        size.DecTo( wxSize( screen.GetRight() + 1 - wxMax( screen.x, pos.x ),
+                            screen.GetBottom() + 1 - wxMax( screen.y, pos.y ) ) );
+        if ( size == m_window->GetSize() ) return;
+        m_window->SetSize( size );
+        m_window->Layout();
+    }
+
+    // Three diagonal lines, as on a desktop window's corner
+    void OnPaint( wxPaintEvent& WXUNUSED( event ) )
+    {
+        wxPaintDC dc( this );
+        const wxSize size = GetClientSize();
+        const int step = wxMax( 3, size.x / 5 );
+        dc.SetPen( wxPen( GetForegroundColour(), wxMax( 1, step / 3 ) ) );
+        for ( int i = 1; i <= 3; i++ )
+            dc.DrawLine( size.x - i * step, size.y - 1, size.x - 1, size.y - i * step );
+    }
+
+    wxTopLevelWindow *m_window;
+    wxSize m_startSize;
+};
+
+// Gives the dialog this size, or as much of it as fits, centred on the screen
+inline void FitDialogToScreen( wxDialog *dialog, wxSize size )
+{
+    const wxRect screen = UsableScreen();
+    size.DecTo( wxSize( screen.width - 2 * dialog->GetCharWidth(),
+                        screen.height - 2 * dialog->GetCharHeight() ) );
+    dialog->SetSize( size );
+    dialog->Layout();
+    dialog->Move( wxPoint( screen.x + ( screen.width - size.x ) / 2,
+                           screen.y + ( screen.height - size.y ) / 2 ) );
+}
+
+// Puts the window at this place and size, or as near as fits on the screen
+inline void PlaceOnScreen( wxWindow *window, wxRect rect )
+{
+    const wxRect screen = UsableScreen();
+    rect.width = wxMin( rect.width, screen.width );
+    rect.height = wxMin( rect.height, screen.height );
+    rect.x = wxMax( screen.x, wxMin( rect.x, screen.GetRight() + 1 - rect.width ) );
+    rect.y = wxMax( screen.y, wxMin( rect.y, screen.GetBottom() + 1 - rect.height ) );
+    window->SetSize( rect );
+    window->Layout();
 }
 
 // Call at the end of a dialog's constructor: adds the title row, and keeps
@@ -155,6 +241,9 @@ inline TitleRow *NewPaneTitleRow( wxWindow *window, wxAuiManager *mgr,
 // The X cancels a modal dialog; any other gets a close event, as on a desktop.
 inline void AddDialogTitleRow( wxDialog *dialog, const wxSize& wanted = wxDefaultSize )
 {
+    // The dialog's own pan gesture would take the drags on the title row
+    dialog->GetHandle()->ungrabGesture( Qt::PanGesture );
+
     TitleRow *row = new TitleRow( dialog, dialog->GetTitle(),
         [dialog]() { return dialog->GetRect(); },
         [dialog]( const wxPoint& pos ) { dialog->Move( pos ); },
@@ -166,18 +255,15 @@ inline void AddDialogTitleRow( wxDialog *dialog, const wxSize& wanted = wxDefaul
     wxBoxSizer *outer = new wxBoxSizer( wxVERTICAL );
     outer->Add( row, 0, wxEXPAND, 0 );
     outer->Add( dialog->GetSizer(), 1, wxEXPAND, 0 );
+    if ( dialog->HasFlag( wxRESIZE_BORDER ) )
+        outer->Add( new ResizeGrip( dialog ), 0, wxALIGN_RIGHT, 0 );
     dialog->SetSizer( outer, false );
     dialog->SetMinSize( wxDefaultSize );
     dialog->Fit();
 
-    const wxSize screen = ::wxGetDisplaySize();
     wxSize size = dialog->GetSize();
     size.IncTo( wanted );
-    size.DecTo( wxSize( screen.x - 2 * dialog->GetCharWidth(),
-                        screen.y - 3 * dialog->GetCharHeight() ) );
-    dialog->SetSize( size );
-    dialog->Layout();
-    dialog->Move( wxPoint( ( screen.x - size.x ) / 2, ( screen.y - size.y ) / 2 ) );
+    FitDialogToScreen( dialog, size );
 }
 
 // A preferences page that scrolls when it does not fit on the screen

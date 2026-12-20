@@ -188,6 +188,10 @@ protected:
        */
       m_lasttimerfix;
 
+public:
+      // The toolbar button shows whether the Watchdog window is open
+      void SetToolbarState(bool shown) { SetToolbarItemState(m_leftclick_tool_id, shown); }
+
 private:
       void SetCursorLatLon(double lat, double lon);
       void SetNMEASentence(wxString &sentence);

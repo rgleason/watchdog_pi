@@ -25,12 +25,14 @@
  */
 
 #include <wx/imaglist.h>
+#include <wx/filename.h>
 
 #include "watchdog_pi.h"
 #include "WatchdogDialog.h"
 #include "NewAlarmDialog.h"
 #include "EditAlarmDialog.h"
 #include "title_row.h"
+#include "keep_on_screen.h"
 
 #ifdef __OCPN__ANDROID__
 #include "qdebug.h"
@@ -96,6 +98,8 @@ enum AlarmStatus { ALARM_ENABLED, ALARM_TYPE, ALARM_STATUS, ALARM_COUNT };
 WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     : WatchdogDialogBase( parent ), m_watchdog_pi(_watchdog_pi)
 {
+    Connect(wxEVT_CLOSE_WINDOW, wxCloseEventHandler(WatchdogDialog::OnClose), NULL, this);
+
     //wxFont *dFont = GetOCPNScaledFont_PlugIn(_("Dialog"));
     //SetFont(*dFont);
 
@@ -120,34 +124,9 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
         GetCanvasByIndex(0)->GetClientSize().x - pNew.x;
 
     Move( pNew);
-    size.x = widthAvail;
+    // Not the whole width, so that it can be moved sideways as well
+    size.x = wxMin(widthAvail, 60 * GetCharWidth());
     size.y = 5 * GetCharHeight();   //Allow a few lines.
-#endif
-
-#ifndef __OCPN__ANDROID__
-    wxImageList *imglist = new wxImageList(20, 20, true, 1);
-    imglist->Add(wxBitmap(box_xpm));
-    imglist->Add(wxBitmap(check_xpm));
-    m_lStatus->AssignImageList(imglist, wxIMAGE_LIST_SMALL);
-
-#else
-    int imageRefSize = m_lStatus->GetCharHeight() * 15 / 10;
-    wxImageList *imglist = new wxImageList(imageRefSize, imageRefSize, true, 1);
-
-    wxFileName fn;
-    fn.SetPath(GetPluginDataDir("watchdog_pi"));
-    fn.AppendDir(_T("data"));
-
-    fn.SetFullName(_T("checkbox_clear.svg"));
-    wxBitmap bm1 = GetBitmapFromSVGFile(fn.GetFullPath(), imageRefSize, imageRefSize);
-    imglist->Add(bm1);
-
-    fn.SetFullName(_T("checkbox_set.svg"));
-    wxBitmap bm2 = GetBitmapFromSVGFile(fn.GetFullPath(), imageRefSize, imageRefSize);
-    imglist->Add(bm2);
-
-    m_lStatus->AssignImageList(imglist, wxIMAGE_LIST_SMALL);
-    m_lStatus->GetHandle()->setIconSize(QSize(imageRefSize, imageRefSize));
 #endif
 
     m_lStatus->InsertColumn(ALARM_ENABLED, "X");
@@ -160,27 +139,110 @@ WatchdogDialog::WatchdogDialog( watchdog_pi &_watchdog_pi, wxWindow* parent)
     m_lStatus->SetColumnWidth(ALARM_TYPE, wxLIST_AUTOSIZE);
     m_lStatus->SetColumnWidth(ALARM_STATUS, wxLIST_AUTOSIZE);
     m_lStatus->SetColumnWidth(ALARM_COUNT, wxLIST_AUTOSIZE);
-#else
-    m_lStatus->SetColumnWidth(ALARM_ENABLED, m_lStatus->GetCharWidth() );
-    m_lStatus->SetColumnWidth(ALARM_TYPE, m_lStatus->GetCharWidth() * 10);
-    m_lStatus->SetColumnWidth(ALARM_STATUS, m_lStatus->GetCharWidth() * 10);
-    m_lStatus->SetColumnWidth(ALARM_COUNT, m_lStatus->GetCharWidth() * 3);
 #endif
+
+    // The list's text: OpenCPN's dialog font, which follows the display
+    // scale and OpenCPN's font settings, at the size chosen in Configuration
+    long textSize;
+    if (!pConf->Read(_T("TextSize"), &textSize)) {
+        textSize = 100;
+        // Before there was a size there was a font picker: keep its size
+        wxString saved;
+        if (pConf->Read(_T("Font"), &saved)) {
+            wxFont font(saved);
+            const int base = GetOCPNScaledFont_PlugIn(_("Dialog"))->GetPointSize();
+            if (font.IsOk() && base > 0)
+                textSize = font.GetPointSize() * 100 / base;
+        }
+    }
+    m_textSize = -1;
+    SetTextSize(textSize);
 
 #ifndef __OCPN__ANDROID__
     this->GetSizer()->Fit( this );
     this->Layout();
+    // Smallest useful size, in characters so that it follows the display scale
+    this->SetSizeHints( 25 * GetCharWidth(), 6 * GetCharHeight() );
     SetSize(size);
-    this->SetSizeHints( 250, 100 );
+    // The saved place may be off the screen now: a monitor gone, the scale changed
+    KeepOnScreen(this);
 #else
     SetSize(size);
 #endif
 
 #ifdef OWN_TITLE_ROW
     const wxPoint place = GetPosition();
-    AddDialogTitleRow(this, wxSize(size.x, size.y + 2 * GetCharHeight()));
-    Move(place);
+    // Room for the title row and the resize grip as well
+    AddDialogTitleRow(this, wxSize(size.x, size.y + 4 * GetCharHeight()));
+    // Where it was moved and resized to last time, if it still fits
+    long x, y, w, h;
+    if (pConf->Read(_T("DialogPosX"), &x) && pConf->Read(_T("DialogPosY"), &y) &&
+        pConf->Read(_T("DialogWidth"), &w) && pConf->Read(_T("DialogHeight"), &h))
+        PlaceOnScreen(this, wxRect(x, y, wxMax(w, 20L * GetCharWidth()),
+                                   wxMax(h, 8L * GetCharHeight())));
+    else
+        Move(place);
 #endif
+}
+
+// percent: of OpenCPN's dialog font
+void WatchdogDialog::SetTextSize(int percent)
+{
+    percent = wxMax((int)MIN_TEXT_SIZE, wxMin((int)MAX_TEXT_SIZE, percent));
+    if (percent == m_textSize)
+        return;
+    m_textSize = percent;
+
+    wxFont font = *GetOCPNScaledFont_PlugIn(_("Dialog"));
+    font.SetPointSize(wxMax(1, (font.GetPointSize() * percent + 50) / 100));
+    m_lStatus->SetFont(font);
+
+    // Check boxes as tall as the text, whatever the display scale
+    int imageRefSize = m_lStatus->GetCharHeight() * 15 / 10;
+    wxImageList *imglist = new wxImageList(imageRefSize, imageRefSize, true, 1);
+
+    wxFileName fn;
+    fn.SetPath(GetPluginDataDir("watchdog_pi"));
+    fn.AppendDir(_T("data"));
+
+    const char **xpms[] = { box_xpm, check_xpm };
+    const wxString svgs[] = { _T("checkbox_clear.svg"), _T("checkbox_set.svg") };
+    for (int i = 0; i < 2; i++) {
+        fn.SetFullName(svgs[i]);
+        wxBitmap bm = GetBitmapFromSVGFile(fn.GetFullPath(), imageRefSize, imageRefSize);
+        if (!bm.IsOk()) {   // data folder missing: scale the built in picture
+            wxImage img = wxBitmap(xpms[i]).ConvertToImage();
+            bm = wxBitmap(img.Rescale(imageRefSize, imageRefSize, wxIMAGE_QUALITY_HIGH));
+        }
+        imglist->Add(bm);
+    }
+
+    m_lStatus->AssignImageList(imglist, wxIMAGE_LIST_SMALL);
+#ifdef __OCPN__ANDROID__
+    m_lStatus->GetHandle()->setIconSize(QSize(imageRefSize, imageRefSize));
+    m_lStatus->SetColumnWidth(ALARM_ENABLED, imageRefSize + m_lStatus->GetCharWidth());
+    m_lStatus->SetColumnWidth(ALARM_TYPE, m_lStatus->GetCharWidth() * 10);
+    m_lStatus->SetColumnWidth(ALARM_STATUS, m_lStatus->GetCharWidth() * 10);
+    m_lStatus->SetColumnWidth(ALARM_COUNT, m_lStatus->GetCharWidth() * 3);
+#endif
+
+    // Columns to the new text, if the list is filled already
+    if (m_lStatus->GetItemCount() > 0)
+        UpdateAlarms();
+    m_lStatus->Refresh();
+    Layout();
+
+    wxFileConfig *pConf = GetOCPNConfigObject();
+    pConf->SetPath ( _T( "/Settings/Watchdog" ) );
+    pConf->Write ( _T ( "TextSize" ), m_textSize );
+}
+
+// The X, on the title bar or the Android title row, hides the window and
+// lets the toolbar button pop back up
+void WatchdogDialog::OnClose( wxCloseEvent& event )
+{
+    Hide();
+    m_watchdog_pi.SetToolbarState(false);
 }
 
 WatchdogDialog::~WatchdogDialog()

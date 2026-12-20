@@ -16,6 +16,8 @@ include/icons.h
 include/msvcdefs.h
 include/NewAlarmDialog.h
 include/pypilot_client.h
+include/keep_on_screen.h
+include/title_row.h
 include/watchdog_pi.h
 include/WatchdogDialog.h
 include/WatchdogPropertiesDialog.h

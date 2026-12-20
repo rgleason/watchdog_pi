@@ -41,6 +41,11 @@ public:
     ~WatchdogDialog();
 
     void UpdateAlarms();
+
+    // Size of the list's text, in percent of OpenCPN's dialog font
+    static const int MIN_TEXT_SIZE = 50, MAX_TEXT_SIZE = 300;
+    void SetTextSize(int percent);
+    int GetTextSize() const { return m_textSize; }
     void UpdateStatus(int index);
 
     void OnDoubleClick( wxMouseEvent& event );
@@ -55,7 +60,9 @@ public:
     void OnConfiguration( wxCommandEvent& event );
     
 private:
+    void OnClose( wxCloseEvent& event );
     long HitTest(wxPoint pos, int);
     watchdog_pi &m_watchdog_pi;
     Alarm *m_menualarm;
+    int m_textSize;
 };
