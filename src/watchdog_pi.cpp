@@ -34,6 +34,7 @@
 #include "watchdog_pi.h"
 #include "WatchdogDialog.h"
 #include "keep_on_screen.h"
+#include "title_row.h"
 #include "ConfigurationDialog.h"
 #include "WatchdogPropertiesDialog.h"
 #include "icons.h"
@@ -218,6 +219,9 @@ bool watchdog_pi::DeInit(void)
 
     RemovePlugInTool(m_leftclick_tool_id);
 
+#ifdef OWN_TITLE_ROW
+    ReleaseTouch();
+#endif
     return true;
 }
 

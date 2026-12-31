@@ -16,6 +16,7 @@
 
 #include <functional>
 #include <initializer_list>
+#include <vector>
 
 #include <wx/wx.h>
 #include <wx/scrolwin.h>
@@ -24,6 +25,33 @@
 // QMouseEvent and QTouchEvent need
 #include <QtCore/QEvent>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
+
+// What the plugin has added to the Qt part of its windows
+inline std::vector<QPointer<QObject>>& QtAdditions()
+{
+    static std::vector<QPointer<QObject>> additions;
+    return additions;
+}
+
+// Call this for each of them
+inline void ReleaseLater( QObject *object )
+{
+    std::vector<QPointer<QObject>>& all = QtAdditions();
+    for ( size_t i = all.size(); i-- > 0; )
+        if ( !all[i] ) all.erase( all.begin() + i );    // deleted with its window
+    all.push_back( QPointer<QObject>( object ) );
+}
+
+// Call at the end of DeInit(), after the windows were deleted. Android's
+// wxWidgets deletes the Qt part of a window only later, when OpenCPN has
+// unloaded the plugin already. What the plugin has added to it must be gone by
+// then, or OpenCPN crashes.
+inline void ReleaseTouch()
+{
+    for ( const QPointer<QObject>& object : QtAdditions() ) delete object.data();
+    QtAdditions().clear();
+}
 
 // The part of the screen that windows may use: not under the status bar or
 // the navigation bar, as the whole display size would be
@@ -48,6 +76,7 @@ public:
         m_active( false )
     {
         window->GetHandle()->installEventFilter( this );
+        ReleaseLater( this );
     }
 
 protected:

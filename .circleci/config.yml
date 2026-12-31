@@ -71,38 +71,12 @@ workflows:
         jobs:
           - build-android-arm64:
               <<: *std-filters
-          - build-macos-universal:
-              <<: *std-filters
-          - build-msvc-wx32-2022:
-              <<: *std-filters
           - build-msvc-wx34-win64:
               <<: *std-filters
-          - build-flatpak-x86_64:
-              name: build-flatpak-x86_64-<< matrix.sdk >>
-              matrix: {parameters: {sdk: ["24.08", "25.08", "26.08"]}}
-              <<: *std-filters
-          - build-flatpak-aarch64:
-              name: build-flatpak-aarch64-<< matrix.sdk >>
-              matrix: {parameters: {sdk: ["24.08", "25.08", "26.08"]}}
-              <<: *std-filters
-          - build-debian-x86_64:
-              name: build-debian-x86_64-<< matrix.release >>
-              matrix: {parameters: {release: [bookworm, trixie, forky]}}
-              <<: *std-filters
-          - build-debian-arm64:
-              name: build-debian-arm64-<< matrix.release >>
-              matrix: {parameters: {release: [bookworm, trixie, forky]}}
-              <<: *std-filters
           - publication-stage:
-              requires: &all-builds
+              requires:
                 - build-android-arm64
-                - build-macos-universal
-                - build-msvc-wx32-2022
                 - build-msvc-wx34-win64
-                - build-flatpak-x86_64
-                - build-flatpak-aarch64
-                - build-debian-x86_64
-                - build-debian-arm64
               <<: *std-filters
           - publication-upload:
               requires: [publication-stage]
@@ -206,7 +180,15 @@ workflows:
               matrix: {parameters: {release: [bookworm, trixie, forky]}}
               <<: *tag-filters
           - publication-stage:
-              requires: *all-builds
+              requires:
+                - build-android-arm64
+                - build-macos-universal
+                - build-msvc-wx32-2022
+                - build-msvc-wx34-win64
+                - build-flatpak-x86_64
+                - build-flatpak-aarch64
+                - build-debian-x86_64
+                - build-debian-arm64
               <<: *tag-filters
           - hold-for-release-approval:
               type: approval

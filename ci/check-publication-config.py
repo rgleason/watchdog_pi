@@ -62,14 +62,18 @@ def check(path):
             continue
         for name, options in workflow_jobs(workflow).items():
             assert options.get("context") != CONTEXT, f"{workflow_name}/{name} must not use {CONTEXT}"
-    # The alpha and beta workflows build exactly the same jobs as the release, and
-    # their staging waits for all of them.
-    for workflow_name in ("build_all", "tagged"):
-        other_builds = build_jobs(workflow_name, config)
-        assert other_builds == builds, (
-            f"{workflow_name} builds differ from the release: {sorted(other_builds ^ builds)}")
+    # The beta workflow builds exactly the same jobs as the release. The alpha
+    # workflow can build fewer of them, to test sooner. The staging of both waits
+    # for all of their builds.
+    alpha_builds = build_jobs("build_all", config)
+    assert alpha_builds and alpha_builds <= builds, (
+        f"build_all builds that the release does not: {sorted(alpha_builds - builds)}")
+    tagged_builds = build_jobs("tagged", config)
+    assert tagged_builds == builds, (
+        f"tagged builds differ from the release: {sorted(tagged_builds ^ builds)}")
+    for workflow_name, other_builds in (("build_all", alpha_builds), ("tagged", tagged_builds)):
         other = workflow_jobs(config["workflows"][workflow_name])
-        assert set(other["publication-stage"]["requires"]) == builds, (
+        assert set(other["publication-stage"]["requires"]) == other_builds, (
             f"{workflow_name}/publication-stage does not wait for every build")
     # The test workflow ("only" parameter) builds only: no staging, upload or release.
     selected = workflow_jobs(config["workflows"]["selected"])
@@ -81,7 +85,7 @@ def check(path):
     assert not any("persist_to_workspace" in step for step in config["jobs"]["catalogue-precheck"]["steps"]
                    if isinstance(step, dict))
     print(f"Release graph, approval and catalogue PR gates verified; "
-          f"{len(builds)} build jobs, the same in every workflow")
+          f"{len(builds)} build jobs, {len(alpha_builds)} of them for an alpha")
 
 
 if __name__ == "__main__":

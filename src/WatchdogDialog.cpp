@@ -107,7 +107,10 @@ enum AlarmStatus { ALARM_ENABLED, ALARM_TYPE, ALARM_STATUS, ALARM_COUNT };
 class AlarmColourDelegate : public QStyledItemDelegate
 {
 public:
-    AlarmColourDelegate(QObject *parent) : QStyledItemDelegate(parent) {}
+    AlarmColourDelegate(QObject *parent) : QStyledItemDelegate(parent)
+    {
+        ReleaseLater(this);
+    }
 
 protected:
     void initStyleOption(QStyleOptionViewItem *option,
